@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 
   return upgradeWebSocket((socket) => {
     let sessionId: string | null = null;
-    let sessionPromise: Promise<void> | null = null;
+    let sessionPromise: PromiseLike<void> | null = null;
     let verdictMade = false;
     let activeSuspect: SuspectId | null = null;
     let turnCount = 0;
