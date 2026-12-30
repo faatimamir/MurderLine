@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const turnCount = Number.isInteger(body.turnCount) ? Math.max(0, body.turnCount) : 0;
     const sessionId = typeof body.sessionId === "string" && /^[0-9a-f-]{36}$/i.test(body.sessionId) ? body.sessionId : null;
-    const evidenceTitles = Array.isArray(body.evidenceTitles)
+    const evidenceIds = Array.isArray(body.evidenceIds) ? body.evidenceIds.filter((value: unknown): value is string => typeof value === "string").slice(0, 20) : [];\n    const evidenceTitles = Array.isArray(body.evidenceTitles)
       ? body.evidenceTitles.filter((value: unknown): value is string => typeof value === "string").slice(0, 20)
       : [];
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
         const { error: updateError } = await supabase.from("game_sessions").update({
           turn_count: turnCount + 1,
-          discovered_evidence: Array.from(new Set([...evidenceTitles, ...unlockedEvidence.map((item) => item.id)])),
+          discovered_evidence: Array.from(new Set([...evidenceIds, ...unlockedEvidence.map((item) => item.id)])),
           updated_at: new Date().toISOString()
         }).eq("id", sessionId);
         if (updateError) console.error("Could not update saved game:", updateError.message);
