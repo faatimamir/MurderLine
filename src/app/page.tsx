@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CASE_FILE, EVIDENCE, OPENING_LINES, SUSPECTS, type EvidenceId, type SuspectId } from "@/lib/game/case";
 
 type Message = { id: string; speaker: "detective" | "suspect"; text: string };
@@ -20,10 +20,56 @@ export default function Home() {
   const [error, setError] = useState("");
   const [verdict, setVerdict] = useState<SuspectId | null>(null);
   const [showSolution, setShowSolution] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"connecting" | "saved" | "local">("connecting");
 
   const suspect = SUSPECTS.find((item) => item.id === activeSuspect)!;
   const activeMessages = messages[activeSuspect];
   const foundEvidence = useMemo(() => EVIDENCE.filter((item) => found.includes(item.id)), [found]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restoreOrCreateSession() {
+      const savedId = localStorage.getItem(`${STORAGE_KEY}-session`);
+      if (savedId) {
+        try {
+          const response = await fetch(`/api/session?id=${encodeURIComponent(savedId)}`);
+          if (response.ok) {
+            const data = await response.json();
+            if (cancelled) return;
+            setSessionId(data.session.id);
+            setTurnCount(data.session.turn_count);
+            setFound(data.session.discovered_evidence.filter((id: string) => EVIDENCE.some((item) => item.id === id)));
+            const restored: Record<SuspectId, Message[]> = {
+              elena: [{ id: "opening-elena", speaker: "suspect", text: OPENING_LINES.elena }],
+              marcus: [{ id: "opening-marcus", speaker: "suspect", text: OPENING_LINES.marcus }],
+              martha: [{ id: "opening-martha", speaker: "suspect", text: OPENING_LINES.martha }]
+            };
+            for (const item of data.messages as Array<{id:string;suspect_id:SuspectId;speaker:"detective"|"suspect";content:string}>) {
+              restored[item.suspect_id].push({ id: item.id, speaker: item.speaker, text: item.content });
+            }
+            setMessages(restored);
+            if (data.session.accused_suspect) setVerdict(data.session.accused_suspect);
+            setSaveStatus("saved");
+            return;
+          }
+        } catch {}
+      }
+      try {
+        const response = await fetch("/api/session", { method: "POST" });
+        if (!response.ok) throw new Error("Persistence is not configured");
+        const data = await response.json();
+        if (cancelled) return;
+        setSessionId(data.session.id);
+        localStorage.setItem(`${STORAGE_KEY}-session`, data.session.id);
+        setSaveStatus("saved");
+      } catch {
+        if (!cancelled) setSaveStatus("local");
+      }
+    }
+    restoreOrCreateSession();
+    return () => { cancelled = true; };
+  }, []);
 
   function saveProgress(nextFound = found, nextCount = turnCount) {
     try {
@@ -48,7 +94,7 @@ export default function Home() {
           suspectId: activeSuspect,
           message: clean,
           turnCount,
-          evidenceTitles: foundEvidence.map((item) => item.title)
+          evidenceTitles: foundEvidence.map((item) => item.title),\n          evidenceIds: found
         })
       });
       const data = await response.json();
@@ -79,16 +125,16 @@ export default function Home() {
     setVerdict(null);
     setShowSolution(false);
     setError("");
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);\n    localStorage.removeItem(`${STORAGE_KEY}-session`);\n    setSessionId(null);\n    setSaveStatus("connecting");\n    fetch("/api/session", { method: "POST" }).then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setSessionId(data.session.id); localStorage.setItem(`${STORAGE_KEY}-session`, data.session.id); setSaveStatus("saved"); }).catch(() => setSaveStatus("local"));
   }
 
-  const isCorrect = verdict === CASE_FILE.solution.killer;
+  async function makeAccusation(id: SuspectId) {\n    setVerdict(id);\n    if (sessionId) {\n      try {\n        const response = await fetch("/api/session/verdict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, suspectId: id }) });\n        if (!response.ok) setSaveStatus("local");\n      } catch { setSaveStatus("local"); }\n    }\n  }\n\n  const isCorrect = verdict === CASE_FILE.solution.killer;
 
   return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">M</span><span>MURDER<span className="brand-light">LINE</span></span></a>
-        <div className="top-meta"><span className="live-dot" /> CASE FILE 001 <span className="top-divider">/</span> THE MIDNIGHT MURDER</div>
+        <div className="top-meta"><span className="live-dot" /> CASE FILE 001 <span className="top-divider">/</span> THE MIDNIGHT MURDER <span className="top-divider">/</span> {saveStatus === "saved" ? "SAVED" : saveStatus === "connecting" ? "CONNECTING" : "LOCAL MODE"}</div>
         <button className="reset-button" onClick={resetCase}>Reset case ↺</button>
       </header>
 
@@ -168,7 +214,7 @@ export default function Home() {
       <section className="verdict-panel">
         <div><div className="panel-heading"><span>05 / FINAL ACCUSATION</span><span>WHEN YOU ARE READY</span></div><h2>Who killed Arthur Whitmore?</h2><p>Review the evidence, then name your suspect. You get one final accusation.</p></div>
         <div className="verdict-actions">
-          {!verdict ? SUSPECTS.map((item) => <button key={item.id} onClick={() => setVerdict(item.id)}>{item.name} <span>→</span></button>) : <div className="verdict-result"><strong>{isCorrect ? "CASE SOLVED" : "WRONG ACCUSATION"}</strong><p>{isCorrect ? "You identified the killer." : "The evidence doesn't support your accusation."}</p><button onClick={() => setShowSolution((value) => !value)}>{showSolution ? "Hide case notes" : "Reveal case notes"}</button></div>}
+          {!verdict ? SUSPECTS.map((item) => <button key={item.id} onClick={() => makeAccusation(item.id)}>{item.name} <span>→</span></button>) : <div className="verdict-result"><strong>{isCorrect ? "CASE SOLVED" : "WRONG ACCUSATION"}</strong><p>{isCorrect ? "You identified the killer." : "The evidence doesn't support your accusation."}</p><button onClick={() => setShowSolution((value) => !value)}>{showSolution ? "Hide case notes" : "Reveal case notes"}</button></div>}
         </div>
         {showSolution && <div className="solution-notes"><h3>Case notes: Elena Whitmore</h3><p><strong>Motive:</strong> {CASE_FILE.solution.motive}</p><p><strong>Method:</strong> {CASE_FILE.solution.method}</p><p><strong>Timeline:</strong></p><ol>{CASE_FILE.solution.timeline.map((item) => <li key={item}>{item}</li>)}</ol></div>}
       </section>
