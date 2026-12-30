@@ -94,7 +94,8 @@ export default function Home() {
           suspectId: activeSuspect,
           message: clean,
           turnCount,
-          evidenceTitles: foundEvidence.map((item) => item.title),\n          evidenceIds: found
+          evidenceTitles: foundEvidence.map((item) => item.title),
+          evidenceIds: found
         })
       });
       const data = await response.json();
@@ -125,10 +126,24 @@ export default function Home() {
     setVerdict(null);
     setShowSolution(false);
     setError("");
-    localStorage.removeItem(STORAGE_KEY);\n    localStorage.removeItem(`${STORAGE_KEY}-session`);\n    setSessionId(null);\n    setSaveStatus("connecting");\n    fetch("/api/session", { method: "POST" }).then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setSessionId(data.session.id); localStorage.setItem(`${STORAGE_KEY}-session`, data.session.id); setSaveStatus("saved"); }).catch(() => setSaveStatus("local"));
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(`${STORAGE_KEY}-session`);
+    setSessionId(null);
+    setSaveStatus("connecting");
+    fetch("/api/session", { method: "POST" }).then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((data) => { setSessionId(data.session.id); localStorage.setItem(`${STORAGE_KEY}-session`, data.session.id); setSaveStatus("saved"); }).catch(() => setSaveStatus("local"));
   }
 
-  async function makeAccusation(id: SuspectId) {\n    setVerdict(id);\n    if (sessionId) {\n      try {\n        const response = await fetch("/api/session/verdict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, suspectId: id }) });\n        if (!response.ok) setSaveStatus("local");\n      } catch { setSaveStatus("local"); }\n    }\n  }\n\n  const isCorrect = verdict === CASE_FILE.solution.killer;
+  async function makeAccusation(id: SuspectId) {
+    setVerdict(id);
+    if (sessionId) {
+      try {
+        const response = await fetch("/api/session/verdict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, suspectId: id }) });
+        if (!response.ok) setSaveStatus("local");
+      } catch { setSaveStatus("local"); }
+    }
+  }
+
+  const isCorrect = verdict === CASE_FILE.solution.killer;
 
   return (
     <main className="shell">
