@@ -39,6 +39,8 @@ export async function GET(request: Request) {
 
   return upgradeWebSocket((socket) => {
     let sessionId: string | null = null;
+    let sessionPromise: Promise<void> | null = null;
+    let verdictMade = false;
     let activeSuspect: SuspectId | null = null;
     let turnCount = 0;
     let evidenceIds: string[] = ["broken_watch"];
@@ -84,6 +86,27 @@ export async function GET(request: Request) {
       }
       busy = true;
       try {
+        if (sessionPromise) await sessionPromise;
+        if (verdictMade) {
+          speak("This case has already been closed. Thank you for helping with the investigation.");
+          return;
+        }
+        const accusation = chooseSuspect(text);
+        if (accusation && /accuse|killer|murderer|did it|responsible/i.test(text)) {
+          verdictMade = true;
+          const correct = accusation === "elena";
+          if (supabase && sessionId) {
+            await supabase.from("game_sessions").update({
+              accused_suspect: accusation,
+              status: correct ? "solved" : "failed",
+              updated_at: new Date().toISOString()
+            }).eq("id", sessionId);
+          }
+          speak(correct
+            ? "Your accusation is correct. Elena Whitmore killed Arthur. Arthur had discovered that she was diverting company funds, and she used the concealed passage behind the bookcase to stage the locked room. Case solved, detective."
+            : "That accusation is incorrect. The evidence does not support that suspect. Review what you have learned and make another accusation.");
+          return;
+        }
         const suspect = SUSPECTS.find((item) => item.id === activeSuspect)!;
         const discoveredTitles = EVIDENCE.filter((item) => evidenceIds.includes(item.id)).map((item) => item.title);
         const reply = await generateSuspectReply({
@@ -116,7 +139,7 @@ export async function GET(request: Request) {
       if (message.type === "setup" && !ready) {
         ready = true;
         if (supabase) {
-          void supabase.from("game_sessions").insert({ case_id: "case-001" })
+          sessionPromise = supabase.from("game_sessions").insert({ case_id: "case-001" })
             .select("id").single()
             .then(({ data: session, error }) => {
               if (error) console.error("Could not create voice game session:", error.message);
