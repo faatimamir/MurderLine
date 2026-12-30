@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MurderLine — Every suspect has a story",
-  description: "A voice-free interactive detective game. Interrogate suspects, find evidence, and solve The Midnight Murder."
+  description: "An interactive voice-first detective game. Interrogate suspects, find evidence, and solve The Midnight Murder."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
