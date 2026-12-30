@@ -12,7 +12,8 @@ export async function POST(request: Request) {
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const turnCount = Number.isInteger(body.turnCount) ? Math.max(0, body.turnCount) : 0;
     const sessionId = typeof body.sessionId === "string" && /^[0-9a-f-]{36}$/i.test(body.sessionId) ? body.sessionId : null;
-    const evidenceIds = Array.isArray(body.evidenceIds) ? body.evidenceIds.filter((value: unknown): value is string => typeof value === "string").slice(0, 20) : [];\n    const evidenceTitles = Array.isArray(body.evidenceTitles)
+    const evidenceIds = Array.isArray(body.evidenceIds) ? body.evidenceIds.filter((value: unknown): value is string => typeof value === "string").slice(0, 20) : [];
+    const evidenceTitles = Array.isArray(body.evidenceTitles)
       ? body.evidenceTitles.filter((value: unknown): value is string => typeof value === "string").slice(0, 20)
       : [];
 
