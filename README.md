@@ -2,40 +2,35 @@
 
 **Every suspect has a story. One of them is lying.**
 
-MurderLine is an interactive detective game. Interrogate suspects, inspect evidence, connect contradictions, and make an accusation. The first version runs in the browser; AI dialogue is optional and powered by Gemini when a server-side API key is configured.
+MurderLine is a voice-first detective game. Call the Twilio number, choose a suspect, question them out loud, uncover clues, and decide who killed Arthur Whitmore. The browser interrogation remains available as a second way to play.
 
 ## Stack
 
-- Next.js App Router + TypeScript
-- Vercel serverless route handlers
-- Gemini API for suspect dialogue (optional)
-- Supabase schema included for persistent sessions (database connection can be added after selecting the project)
+- Next.js App Router + TypeScript on Vercel
+- Twilio ConversationRelay for phone speech recognition and speech synthesis
+- Gemini for suspect dialogue, with deterministic fallback responses
+- Supabase Postgres for game sessions, evidence progress, and interrogation transcripts
 
 ## Local setup
 
 1. Install Node.js 20.9+.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local`.
-4. Add `GEMINI_API_KEY` to enable generated dialogue. The game has a deterministic fallback when no key is configured.
-5. Run `npm run dev` and open http://localhost:3000.
+4. Set `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `TWILIO_AUTH_TOKEN`.
+5. Run `npm run dev` for the browser game. For Vercel WebSocket local testing, use the Vercel CLI version 54.14.2 or newer and run `vercel dev`.
 
-## Environment variables
+## Twilio setup
 
-See `.env.example`. Never expose Gemini or Supabase service credentials through a `NEXT_PUBLIC_` variable.
+Follow [docs/twilio-setup.md](docs/twilio-setup.md). Configure the Twilio phone number's incoming Voice webhook as:
 
-## Gameplay rules
+`https://YOUR-VERCEL-DOMAIN/api/voice`
 
-The case file in `src/lib/game/case.ts` is the source of truth. Suspect dialogue may vary, but the killer, timeline, evidence, and contradictions are fixed. AI output is treated as dialogue only; it cannot create evidence or change the solution.
+Use HTTP POST. The app generates the secure WebSocket URL automatically.
 
-## Deploy to Vercel
+## Security
 
-Import this GitHub repository into Vercel. Add the environment variables from `.env.example` in Project Settings → Environment Variables, then deploy. The browser game works without Supabase or Gemini; Gemini adds more varied suspect responses.
+Gemini and Supabase secret keys and the Twilio Auth Token are server-only. Never use a `NEXT_PUBLIC_` prefix for them. The TwiML webhook and ConversationRelay WebSocket handshake validate Twilio's `X-Twilio-Signature`.
 
-## Current scope
+## Case 001
 
-- Case 001: The Midnight Murder
-- Three suspects with fixed alibis and secrets
-- Evidence discovery and contradiction tracking
-- Accusation and case resolution
-- Optional Gemini-backed suspect responses
-- Supabase SQL schema prepared, not applied to any project yet
+The Midnight Murder has three suspects: Elena Whitmore, Marcus Vale, and Martha Ellis. The fixed case file controls the timeline, killer, and evidence. AI dialogue can vary, but it cannot change the canonical solution.
