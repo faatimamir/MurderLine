@@ -70,16 +70,6 @@ export async function GET(request: Request) {
     };
 
     const handlePrompt = async (text: string) => {
-      const requestedSuspect = chooseSuspect(text);
-      if (requestedSuspect && requestedSuspect !== activeSuspect) {
-        activeSuspect = requestedSuspect;
-        speak(OPENING_LINES[requestedSuspect]);
-        return;
-      }
-      if (!activeSuspect) {
-        speak("Please choose one of the three suspects: Elena Whitmore, Marcus Vale, or Martha Ellis.");
-        return;
-      }
       if (busy) {
         speak("One moment, detective. Let me finish that thought.");
         return;
@@ -91,22 +81,34 @@ export async function GET(request: Request) {
           speak("This case has already been closed. Thank you for helping with the investigation.");
           return;
         }
-        const accusation = chooseSuspect(text);
-        if (accusation && /accuse|killer|murderer|did it|responsible/i.test(text)) {
+
+        const namedSuspect = chooseSuspect(text);
+        if (namedSuspect && /accuse|killer|murderer|did it|responsible/i.test(text)) {
           verdictMade = true;
-          const correct = accusation === "elena";
+          const correct = namedSuspect === "elena";
           if (supabase && sessionId) {
             await supabase.from("game_sessions").update({
-              accused_suspect: accusation,
+              accused_suspect: namedSuspect,
               status: correct ? "solved" : "failed",
               updated_at: new Date().toISOString()
             }).eq("id", sessionId);
           }
           speak(correct
             ? "Your accusation is correct. Elena Whitmore killed Arthur. Arthur had discovered that she was diverting company funds, and she used the concealed passage behind the bookcase to stage the locked room. Case solved, detective."
-            : "That accusation is incorrect. The evidence does not support that suspect. Review what you have learned and make another accusation.");
+            : "That accusation is incorrect. The evidence does not support that suspect. You can continue investigating and make another accusation.");
           return;
         }
+
+        if (namedSuspect && namedSuspect !== activeSuspect) {
+          activeSuspect = namedSuspect;
+          speak(OPENING_LINES[namedSuspect]);
+          return;
+        }
+        if (!activeSuspect) {
+          speak("Please choose one of the three suspects: Elena Whitmore, Marcus Vale, or Martha Ellis.");
+          return;
+        }
+
         const suspect = SUSPECTS.find((item) => item.id === activeSuspect)!;
         const discoveredTitles = EVIDENCE.filter((item) => evidenceIds.includes(item.id)).map((item) => item.title);
         const reply = await generateSuspectReply({
